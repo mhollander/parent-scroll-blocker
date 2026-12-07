@@ -38,12 +38,12 @@ public class PauseActivity extends Activity {
 
     /** Pause the whole block, with the minutes chosen in the app. */
     public static Intent pause(Context c) {
-        return new Intent(c, PauseActivity.class);
+        return new Intent(c, ParentLock.gate(c));
     }
 
     /** Change one setting (switch a category off, etc.) after the wait. */
     public static Intent setting(Context c, String key, boolean value, String label) {
-        return new Intent(c, PauseActivity.class)
+        return new Intent(c, ParentLock.gate(c))
                 .putExtra(EXTRA_KEY, key).putExtra(EXTRA_VALUE, value).putExtra(EXTRA_LABEL, label);
     }
 
