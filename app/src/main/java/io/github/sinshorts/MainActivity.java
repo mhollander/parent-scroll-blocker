@@ -235,6 +235,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             }
         });
         custom.addView(save);
+        ParentLock.guard(this, ui, custom);
 
         // ---- Diagnóstico
         section(page, L.t("Diagnostic mode", "Modo diagnóstico"));
@@ -280,6 +281,9 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
                 refreshDiagnostics();
             }
         });
+
+        ParentLock.guard(this, ui, diag);
+        ParentLock.addSection(this, ui, page);
 
         TextView footer = ui.text(L.t("No Internet permission: nothing leaves your phone. Open source, MIT licence.",
                 "Sin permiso de Internet: nada sale de tu teléfono. Código abierto, licencia MIT."), 13, ui.fgMuted, false);
