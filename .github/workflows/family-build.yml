@@ -22,6 +22,9 @@ env:
   # SHA-256 of the fork's signing certificate. A build signed with anything
   # else could not be installed over the app already on the phone.
   APK: ParentScrollBlocker.apk
+  # Name shown under the icon and inside the app. Applied at build time so that
+  # upstream's source files stay unedited and upstream merges stay clean.
+  APP_NAME: TokBlok
   EXPECTED_CERT_SHA256: 75257e37efd227c6cca216612216d72f4c433b7a45527c3ab7ff576903d81bbb
 
 jobs:
@@ -47,6 +50,12 @@ jobs:
             exit 1
           fi
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+
+      - name: App name
+        run: |
+          files=$(grep -rlE 'Sin Shorts|SIN SHORTS' app/src/main --include='*.java' --include='*.xml')
+          sed -i "s/Sin Shorts/$APP_NAME/g; s/SIN SHORTS/${APP_NAME^^}/g" $files
+          echo "Renamed in:"; echo "$files"
 
       - name: Version
         id: version
@@ -77,6 +86,7 @@ jobs:
           [ "$got" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::APK is not signed with the fork's key"; exit 1; }
           aapt dump badging "build/$APK" | head -1 | tee badging.txt
           grep -q "versionCode='${{ steps.version.outputs.code }}'" badging.txt
+          aapt dump badging "build/$APK" | grep -F "application-label:'$APP_NAME'"
           if aapt dump permissions "build/$APK" | grep -q 'android.permission.INTERNET'; then
             echo "::error::APK requests INTERNET"; exit 1
           fi
@@ -94,7 +104,7 @@ jobs:
           NAME: ${{ steps.version.outputs.name }}
         run: |
           gh release create "v$NAME" "build/$APK" \
-            --target "$GITHUB_SHA" --title "Parent Scroll Blocker $NAME" --latest \
+            --target "$GITHUB_SHA" --title "$APP_NAME $NAME" --latest \
             --notes "Signed family-fork build of ${GITHUB_SHA::7}. Installs over earlier fork builds.
 
           Phone download: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$APK"
