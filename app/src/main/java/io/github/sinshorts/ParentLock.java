@@ -29,16 +29,23 @@ import javax.crypto.spec.PBEKeySpec;
  * Family fork: a parent PIN in front of everything that loosens the block
  * (pausing, switching a category off, custom rules, diagnostic mode).
  *
- * Only a salted PBKDF2 hash is stored, never the PIN. Wrong tries lock the
- * prompt for a growing time. A forgotten PIN is reset by clearing the app's
- * data in Android settings, which also puts every setting back to "blocking on".
- *
- * While no PIN is set the app behaves exactly like upstream (30-second wait).
+ * There is always a PIN. Until a parent chooses one, and again after the app's
+ * data is cleared, it is {@link #DEFAULT_PIN}, so wiping the app doesn't open
+ * the settings. A chosen PIN is stored only as a salted PBKDF2 hash. Wrong
+ * tries lock the prompt for a growing time. A forgotten PIN is reset by
+ * clearing the app's data in Android settings, which brings back the default
+ * PIN and puts every setting back to "blocking on".
  */
 public final class ParentLock {
 
     public static final int MIN_DIGITS = 6;
     public static final int MAX_DIGITS = 12;
+    /**
+     * The PIN on a fresh install or after the app's data is cleared. It is public
+     * (it's in this repository), so it only keeps out someone who hasn't read the
+     * source: change it in the app.
+     */
+    public static final String DEFAULT_PIN = "8675309";
 
     private static final String PREFS = "sinshorts_lock";
     private static final String KEY_SALT = "salt";
@@ -71,13 +78,20 @@ public final class ParentLock {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public static boolean isSet(Context c) {
+    /** True once a parent has chosen a PIN; false while the default one applies. */
+    public static boolean hasOwnPin(Context c) {
         return prefs(c).contains(KEY_HASH);
     }
 
-    /** The screen that loosening actions go through: the PIN prompt if a PIN is set, else the 30-second wait. */
+    /** The screen that loosening actions go through: the PIN prompt, in place of upstream's 30-second wait. */
     public static Class<?> gate(Context c) {
-        return isSet(c) ? ParentLockActivity.class : PauseActivity.class;
+        return ParentLockActivity.class;
+    }
+
+    /** Upstream's hint under the pause button talks about the 30-second wait; say what applies here. */
+    public static void describePause(TextView hint) {
+        hint.setText(L.t("Blocking can’t be turned off, only paused. It comes back on by itself, and pausing needs the parent PIN.",
+                "El bloqueo no se apaga, solo se pausa. Vuelve solo, y pausarlo requiere el PIN de los padres."));
     }
 
     // ---------------------------------------------------------------- hash
@@ -112,16 +126,13 @@ public final class ParentLock {
                 .commit();
     }
 
-    static void remove(Context c) {
-        prefs(c).edit().clear().commit();
-        sectionsOpenUntil = 0;
-    }
-
     /** Slow (PBKDF2): call it off the main thread. */
     private static boolean matches(Context c, String pin) {
         SharedPreferences p = prefs(c);
         String salt = p.getString(KEY_SALT, null), stored = p.getString(KEY_HASH, null);
-        if (salt == null || stored == null) return false;
+        if (salt == null || stored == null) {
+            return MessageDigest.isEqual(pin.getBytes(), DEFAULT_PIN.getBytes());
+        }
         byte[] got = hash(pin, Base64.decode(salt, Base64.NO_WRAP), p.getInt(KEY_ITER, ITERATIONS));
         return MessageDigest.isEqual(got, Base64.decode(stored, Base64.NO_WRAP));
     }
@@ -207,14 +218,10 @@ public final class ParentLock {
     }
 
     /**
-     * Asks for the PIN. If none is set, runs {@code cb.onUnlocked()} straight away.
-     * Returns the dialog (or null) so the caller can dismiss it when its screen goes away.
+     * Asks for the PIN. Returns the dialog so the caller can dismiss it when its
+     * screen goes away.
      */
     public static AlertDialog ask(final Activity a, String message, final Callback cb) {
-        if (!isSet(a)) {
-            cb.onUnlocked();
-            return null;
-        }
         AlertDialog.Builder b = new AlertDialog.Builder(a);
         final Context dc = b.getContext();
         LinearLayout box = dialogBody(dc, message);
@@ -290,16 +297,16 @@ public final class ParentLock {
         final Context dc = b.getContext();
         LinearLayout box = dialogBody(dc, L.t(
                 "Choose a PIN of at least " + MIN_DIGITS + " digits. Keep it to yourself. If you forget it, "
-                        + "the only way back in is clearing this app’s data in Android settings.",
+                        + "clearing this app’s data in Android settings brings back the default PIN.",
                 "Elige un PIN de al menos " + MIN_DIGITS + " dígitos y no lo compartas. Si lo olvidas, "
-                        + "la única forma de volver a entrar es borrar los datos de esta app en los ajustes de Android."));
+                        + "borrar los datos de esta app en los ajustes de Android recupera el PIN por defecto."));
         final EditText first = pinField(dc, L.t("New PIN", "PIN nuevo"));
         final EditText second = pinField(dc, L.t("Repeat the PIN", "Repite el PIN"));
         final TextView error = errorLine(dc);
         box.addView(first);
         box.addView(second);
         box.addView(error);
-        final AlertDialog dialog = b.setTitle(L.t("Set a parent PIN", "Poner un PIN de los padres"))
+        final AlertDialog dialog = b.setTitle(L.t("New parent PIN", "PIN nuevo de los padres"))
                 .setView(box)
                 .setPositiveButton(L.t("Save", "Guardar"), null)
                 .setNegativeButton(L.t("Cancel", "Cancelar"), null)
@@ -314,6 +321,10 @@ public final class ParentLock {
                 if (!validFormat(pin)) {
                     error.setText(L.t("Use " + MIN_DIGITS + " to " + MAX_DIGITS + " digits.",
                             "Usa entre " + MIN_DIGITS + " y " + MAX_DIGITS + " dígitos."));
+                    return;
+                }
+                if (DEFAULT_PIN.equals(pin)) {
+                    error.setText(L.t("That’s the default PIN. Choose another one.", "Ese es el PIN por defecto. Elige otro."));
                     return;
                 }
                 if (!pin.equals(second.getText().toString())) {
@@ -345,8 +356,8 @@ public final class ParentLock {
         sectionsOpenUntil = 0;
     }
 
-    private static boolean sectionsOpen(Context c) {
-        return !isSet(c) || SystemClock.elapsedRealtime() < sectionsOpenUntil;
+    private static boolean sectionsOpen() {
+        return SystemClock.elapsedRealtime() < sectionsOpenUntil;
     }
 
     /**
@@ -355,7 +366,6 @@ public final class ParentLock {
      * then locks again the next time the screen comes to the front.
      */
     public static void guard(final Activity a, final Ui ui, final LinearLayout card) {
-        if (!isSet(a)) return;
         final int n = card.getChildCount();
         final View[] content = new View[n];
         final int[] visibility = new int[n];
@@ -370,7 +380,7 @@ public final class ParentLock {
         final Runnable apply = new Runnable() {
             @Override
             public void run() {
-                boolean open = sectionsOpen(a);
+                boolean open = sectionsOpen();
                 for (int i = 0; i < n; i++) content[i].setVisibility(open ? visibility[i] : View.GONE);
                 note.setVisibility(open ? View.GONE : View.VISIBLE);
                 unlock.setVisibility(open ? View.GONE : View.VISIBLE);
@@ -402,7 +412,7 @@ public final class ParentLock {
         });
     }
 
-    /** The "Parent lock" card on the main screen: set, change or remove the PIN. */
+    /** The "Parent lock" card on the main screen: change the PIN, lock the guarded cards. */
     public static void addSection(final Activity a, final Ui ui, LinearLayout page) {
         TextView head = ui.text(L.t("Parent lock", "Bloqueo parental").toUpperCase(java.util.Locale.getDefault()), 12, ui.accent, true);
         head.setLetterSpacing(0.08f);
@@ -415,33 +425,17 @@ public final class ParentLock {
                 a.recreate();
             }
         };
-        if (!isSet(a)) {
-            card.addView(ui.text(L.t(
-                    "Set a PIN so that pausing, switching a category off, custom rules and diagnostic mode need a parent. "
-                            + "With a PIN, the 30-second wait is replaced by the PIN.",
-                    "Pon un PIN para que pausar, desactivar una categoría, las reglas personalizadas y el modo diagnóstico "
-                            + "necesiten a un adulto. Con PIN, la espera de 30 segundos se sustituye por el PIN."), 14, ui.fgMuted, false));
-            Button set = ui.button(L.t("Set a PIN", "Poner un PIN"));
-            set.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    askNew(a, rebuild);
-                }
-            });
-            card.addView(set);
-            return;
-        }
-        card.addView(ui.text(L.t(
-                "A PIN is set. Pausing, switching a category off, custom rules and diagnostic mode ask for it. "
+        boolean own = hasOwnPin(a);
+        card.addView(ui.text(own
+                ? L.t("Pausing, switching a category off, custom rules and diagnostic mode ask for your PIN. "
                         + "It can’t stop someone from turning off the accessibility service or uninstalling the app.",
-                "Hay un PIN. Pausar, desactivar una categoría, las reglas personalizadas y el modo diagnóstico lo piden. "
-                        + "No puede impedir que alguien desactive el servicio de accesibilidad o desinstale la app."), 14, ui.fgMuted, false));
-        LinearLayout row = new LinearLayout(a);
+                "Pausar, desactivar una categoría, las reglas personalizadas y el modo diagnóstico piden tu PIN. "
+                        + "No puede impedir que alguien desactive el servicio de accesibilidad o desinstale la app.")
+                : L.t("Still on the default PIN, which anyone can look up. Change it now.",
+                "Sigue el PIN por defecto, que cualquiera puede buscar. Cámbialo ahora."),
+                14, own ? ui.fgMuted : ui.warn, false));
         Button change = ui.button(L.t("Change PIN", "Cambiar PIN"));
-        Button remove = ui.button(L.t("Remove PIN", "Quitar PIN"));
-        row.addView(change, ui.weight());
-        row.addView(remove, ui.weight());
-        card.addView(row);
+        card.addView(change);
         change.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -449,23 +443,6 @@ public final class ParentLock {
                     @Override
                     public void onUnlocked() {
                         askNew(a, rebuild);
-                    }
-
-                    @Override
-                    public void onCancelled() {
-                    }
-                });
-            }
-        });
-        remove.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                ask(a, L.t("Enter the PIN to remove it. The 30-second wait comes back.",
-                        "Introduce el PIN para quitarlo. Vuelve la espera de 30 segundos."), new Callback() {
-                    @Override
-                    public void onUnlocked() {
-                        remove(a);
-                        rebuild.run();
                     }
 
                     @Override

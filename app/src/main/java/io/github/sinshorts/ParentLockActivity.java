@@ -8,7 +8,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Family fork: stands in for {@link PauseActivity} when a parent PIN is set.
+ * Family fork: stands in for {@link PauseActivity}.
  * Same extras, same effect, but the PIN replaces the 30-second wait.
  */
 public class ParentLockActivity extends Activity {

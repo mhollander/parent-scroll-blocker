@@ -447,7 +447,7 @@ public class OnboardingActivity extends Activity {
             s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
                 @Override
                 public void onCheckedChanged(CompoundButton b, boolean checked) {
-                    if (!checked && prefs.getBoolean(Setup.KEY_ONBOARDING_DONE, false)) {
+                    if (!checked) { // family fork: always through the PIN, also on first setup
                         // Repetir la guía no sirve para saltarse la espera de 30 s
                         b.setOnCheckedChangeListener(null);
                         b.setChecked(true);

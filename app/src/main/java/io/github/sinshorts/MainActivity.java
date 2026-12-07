@@ -363,6 +363,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
             pauseTitle.setText(L.t("Need a break?", "¿Necesitas un respiro?"));
             pauseBody.setText(L.t("Blocking can’t be turned off, only paused. It comes back on by itself, and pausing takes a 30-second wait.",
                     "El bloqueo no se apaga, solo se pausa. Vuelve solo, y pausarlo requiere esperar 30 segundos."));
+            ParentLock.describePause(pauseBody);
             chips.setVisibility(View.VISIBLE);
             for (int i = 0; i < chips.getChildCount(); i++) {
                 Button b = (Button) chips.getChildAt(i);
