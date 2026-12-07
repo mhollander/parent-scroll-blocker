@@ -1,0 +1,97 @@
+# Family fork build: signs with the persistent key kept in GitHub Secrets and,
+# on main, publishes the APK as a GitHub Release so the phone can update in place.
+#
+# Upstream's build.yml is left untouched (keeps upstream merges clean) and is
+# switched off in the repository's Actions settings; build.sh is not edited either.
+name: Family build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: family-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # SHA-256 of the fork's signing certificate. A build signed with anything
+  # else could not be installed over the app already on the phone.
+  EXPECTED_CERT_SHA256: 75257e37efd227c6cca216612216d72f4c433b7a45527c3ab7ff576903d81bbb
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the release on main
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Android tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk-headless aapt apksigner dalvik-exchange zipalign curl
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::KEYSTORE_B64 / KS_PASS secrets are missing. Refusing to build with a throwaway key."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+
+      - name: Version
+        id: version
+        run: |
+          # Upstream's version stays the base; the run number makes every fork
+          # build newer than the last, so Android accepts it as an update.
+          base_code=$(sed -nE 's/^VERSION_CODE=([0-9]+)$/\1/p' build.sh)
+          base_name=$(sed -nE 's/^VERSION_NAME=([0-9.]+)$/\1/p' build.sh)
+          [ -n "$base_code" ] && [ -n "$base_name" ] || { echo "::error::Could not read the version from build.sh"; exit 1; }
+          code=$(( base_code * 100000 + GITHUB_RUN_NUMBER ))
+          name="$base_name-family.$GITHUB_RUN_NUMBER"
+          sed -E "s/^VERSION_CODE=.*/VERSION_CODE=$code/; s/^VERSION_NAME=.*/VERSION_NAME=$name/" build.sh > build-ci.sh
+          chmod +x build-ci.sh
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: KEYSTORE="$RUNNER_TEMP/release.p12" ./build-ci.sh
+
+      - name: Check signature and version
+        run: |
+          got=$(apksigner verify --print-certs build/SinShorts.apk | sed -nE 's/^Signer #1 certificate SHA-256 digest: //p')
+          echo "Signing certificate: $got"
+          [ "$got" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::APK is not signed with the fork's key"; exit 1; }
+          aapt dump badging build/SinShorts.apk | head -1 | tee badging.txt
+          grep -q "versionCode='${{ steps.version.outputs.code }}'" badging.txt
+          if aapt dump permissions build/SinShorts.apk | grep -q 'android.permission.INTERNET'; then
+            echo "::error::APK requests INTERNET"; exit 1
+          fi
+          rm -f "$RUNNER_TEMP/release.p12"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SinShorts-${{ steps.version.outputs.name }}
+          path: build/SinShorts.apk
+
+      - name: Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          gh release create "v$NAME" build/SinShorts.apk \
+            --target "$GITHUB_SHA" --title "Sin Shorts $NAME" --latest \
+            --notes "Signed family-fork build of ${GITHUB_SHA::7}. Installs over earlier fork builds.
+
+          Phone download: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/SinShorts.apk"
