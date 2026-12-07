@@ -25,6 +25,10 @@ env:
   # Name shown under the icon and inside the app. Applied at build time so that
   # upstream's source files stay unedited and upstream merges stay clean.
   APP_NAME: TokBlok
+  # The ID Android knows the app by. Also set at build time: the Java code keeps
+  # upstream's io.github.sinshorts package, only the installed app's ID differs.
+  # Changing it later makes Android treat the app as a different one.
+  APP_ID: io.github.mhollander.tokblok
   EXPECTED_CERT_SHA256: 75257e37efd227c6cca216612216d72f4c433b7a45527c3ab7ff576903d81bbb
 
 jobs:
@@ -67,7 +71,8 @@ jobs:
           [ -n "$base_code" ] && [ -n "$base_name" ] || { echo "::error::Could not read the version from build.sh"; exit 1; }
           code=$(( base_code * 100000 + GITHUB_RUN_NUMBER ))
           name="$base_name-family.$GITHUB_RUN_NUMBER"
-          sed -E "s/^VERSION_CODE=.*/VERSION_CODE=$code/; s/^VERSION_NAME=.*/VERSION_NAME=$name/" build.sh > build-ci.sh
+          sed -E "s/^VERSION_CODE=.*/VERSION_CODE=$code/; s/^VERSION_NAME=.*/VERSION_NAME=$name/; s/--version-code /--rename-manifest-package $APP_ID &/" build.sh > build-ci.sh
+          grep -q -- "--rename-manifest-package $APP_ID" build-ci.sh || { echo "::error::Could not set the app ID in build.sh"; exit 1; }
           chmod +x build-ci.sh
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -86,6 +91,11 @@ jobs:
           [ "$got" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::APK is not signed with the fork's key"; exit 1; }
           aapt dump badging "build/$APK" | head -1 | tee badging.txt
           grep -q "versionCode='${{ steps.version.outputs.code }}'" badging.txt
+          grep -q "package: name='$APP_ID'" badging.txt
+          # The screens and the service must still point at the real classes
+          aapt dump xmltree "build/$APK" AndroidManifest.xml > manifest.txt
+          grep -q 'io.github.sinshorts.MainActivity' manifest.txt
+          grep -q 'io.github.sinshorts.BlockerService' manifest.txt
           aapt dump badging "build/$APK" | grep -F "application-label:'$APP_NAME'"
           if aapt dump permissions "build/$APK" | grep -q 'android.permission.INTERNET'; then
             echo "::error::APK requests INTERNET"; exit 1
