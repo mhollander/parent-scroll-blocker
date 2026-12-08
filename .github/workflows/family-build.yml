@@ -99,6 +99,7 @@ jobs:
           aapt dump xmltree "build/$APK" AndroidManifest.xml > manifest.txt
           grep -q 'io.github.sinshorts.MainActivity' manifest.txt
           grep -q 'io.github.sinshorts.BlockerService' manifest.txt
+          grep -q 'io.github.sinshorts.FamilyApp' manifest.txt
           aapt dump badging "build/$APK" | grep -F "application-label:'$APP_NAME'"
           if aapt dump permissions "build/$APK" | grep -q 'android.permission.INTERNET'; then
             echo "::error::APK requests INTERNET"; exit 1
