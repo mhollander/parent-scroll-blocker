@@ -410,6 +410,9 @@ public class BlockerService extends AccessibilityService
                 return false;
             }
 
+            case Rules.WEB_ID:
+                return WebIds.matches(root, currentUrl(root, pkg), rule.value);
+
             case Rules.URL: {
                 for (String id : URL_BAR_IDS) {
                     List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(pkg + ":id/" + id);
@@ -458,6 +461,7 @@ public class BlockerService extends AccessibilityService
         if (!allowShared) return false;
         // Las pestañas (Reels, Spotlight) nunca: solo un vídeo abierto directamente
         if (rule.type == Rules.ID_SEL || rule.type == Rules.TEXT_SEL || rule.type == Rules.TEXT) return false;
+        if (rule.type == Rules.WEB_ID) return false; // family fork: reached from a search, not sent by someone
         String url = rule.type == Rules.URL ? currentUrl(root, pkg) : null;
 
         if (pkg.equals(passPkg)) {

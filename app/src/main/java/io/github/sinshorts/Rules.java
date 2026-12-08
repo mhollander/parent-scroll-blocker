@@ -18,6 +18,7 @@ import java.util.Set;
  *   text:TEXTO      hay una vista visible cuyo texto o descripción contiene TEXTO
  *   textsel:TEXTO   igual que text, pero la vista (o su contenedor) está seleccionada
  *   url:TEXTO       la barra de direcciones del navegador contiene TEXTO
+ *   webid:ID@SITIO  family fork: an element with this HTML id is visible in a web page of SITE (see WebIds)
  *   app             bloquea la app entera (te manda a la pantalla de inicio)
  *
  * Las líneas que empiezan por # son comentarios.
@@ -40,7 +41,7 @@ public final class Rules {
     public static final String KEY_SHARED = "allow_shared";
     public static final String INSTAGRAM = "com.instagram.android";
 
-    public static final int ID = 0, ID_SEL = 1, TEXT = 2, TEXT_SEL = 3, URL = 4, APP = 5;
+    public static final int ID = 0, ID_SEL = 1, TEXT = 2, TEXT_SEL = 3, URL = 4, APP = 5, WEB_ID = 6;
 
     /** A category the user can switch on or off. Texts in English and Spanish. */
     public static final class Category {
@@ -123,8 +124,7 @@ public final class Rules {
                     "Snapchat Spotlight (experimental)",
                     "Pestaña Spotlight. Chats, cámara e historias siguen funcionando."),
                     true,
-                    "com.snapchat.android | textsel:spotlight",
-                    "com.snapchat.android | idsel:spotlight"),
+                    "com.snapchat.android | id:spotlight_container"),
             new Category("cat_browser", tx(
                     "Shorts and Reels in the browser",
                     "youtube.com/shorts, Instagram Reels and TikTok in Chrome, Firefox, Brave, Edge and DuckDuckGo.",
@@ -132,6 +132,8 @@ public final class Rules {
                     "youtube.com/shorts, Reels de Instagram y TikTok en Chrome, Firefox, Brave, Edge y DuckDuckGo."),
                     true,
                     BROWSERS + " | url:youtube.com/shorts",
+                    BROWSERS + " | webid:shorts-video@youtube.com",
+                    BROWSERS + " | webid:player-shorts-container@youtube.com",
                     BROWSERS + " | url:instagram.com/reels",
                     BROWSERS + " | url:instagram.com/reel/",
                     BROWSERS + " | url:facebook.com/reel",
@@ -150,11 +152,11 @@ public final class Rules {
     /** Comment block shown in an empty custom-rules box. Lines starting with # are ignored. */
     public static String customHelp() {
         return L.t("# One rule per line:  package | type:value\n"
-                        + "# Types: id, idsel, text, textsel, url, app\n"
+                        + "# Types: id, idsel, text, textsel, url, webid, app\n"
                         + "# Example:\n"
                         + "# com.google.android.youtube | id:reel_recycler\n",
                 "# Una regla por línea:  paquete | tipo:valor\n"
-                        + "# Tipos: id, idsel, text, textsel, url, app\n"
+                        + "# Tipos: id, idsel, text, textsel, url, webid, app\n"
                         + "# Ejemplo:\n"
                         + "# com.google.android.youtube | id:reel_recycler\n");
     }
@@ -226,6 +228,7 @@ public final class Rules {
         else if (kind.equals("text")) type = TEXT;
         else if (kind.equals("textsel")) type = TEXT_SEL;
         else if (kind.equals("url")) type = URL;
+        else if (kind.equals("webid")) type = WEB_ID;
         else return null;
 
         if (type == TEXT || type == TEXT_SEL || type == URL) {
