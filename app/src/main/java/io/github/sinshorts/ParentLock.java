@@ -59,7 +59,7 @@ public final class ParentLock {
     private static final int FREE_TRIES = 4;
     /** Lockout after the 5th, 6th, 7th, 8th and every later wrong try in a row. */
     private static final long[] LOCK_STEPS_MS = {30_000L, 60_000L, 5 * 60_000L, 15 * 60_000L, 60 * 60_000L};
-    /** How long the custom rules and diagnostics stay open after the PIN is entered. */
+    /** The longest the custom rules and diagnostics stay open after the PIN is entered (see FamilyApp for when they close sooner). */
     private static final long SECTION_GRACE_MS = 10 * 60_000L;
 
     private static long sectionsOpenUntil;   // elapsedRealtime; forgotten when the process dies
@@ -352,7 +352,7 @@ public final class ParentLock {
 
     // ------------------------------------------------------- main screen
 
-    private static void lockSections() {
+    static void lockSections() {
         sectionsOpenUntil = 0;
     }
 
@@ -361,9 +361,9 @@ public final class ParentLock {
     }
 
     /**
-     * Hides what is inside a settings card until the PIN is entered. It stays open
-     * for a few minutes (diagnostic mode needs a trip to another app and back),
-     * then locks again the next time the screen comes to the front.
+     * Hides what is inside a settings card until the PIN is entered. It locks
+     * again when the settings screen is left; while diagnostic mode is on (which
+     * needs a trip to another app and back) it stays open for a few minutes instead.
      */
     public static void guard(final Activity a, final Ui ui, final LinearLayout card) {
         final int n = card.getChildCount();

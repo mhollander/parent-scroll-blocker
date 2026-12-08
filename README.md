@@ -37,10 +37,10 @@ TokBlok raises the effort needed to reach these feeds. It is not tamper-proof, a
 - **Uninstalling the app**, or force-stopping it, which usually switches the service off too.
 - **Clearing the app's data.** This usually switches the service off, puts the settings back to their defaults and brings back the default PIN.
 - **The default PIN is public.** It is written above and in the source code. It only helps against someone who hasn't looked.
-- **Sending themselves a link.** With “Allow videos people send you” on (the default), one Short, Reel or TikTok opened from a chat or another app can be watched; swiping to the next one is blocked. Turn that option off if you don't want it.
+- **Sending themselves a link.** “Allow videos people send you” is off by default and needs the PIN to switch on. If you switch it on, one Short, Reel or TikTok opened from a chat or another app can be watched; swiping to the next one is blocked.
 - **Apps and browsers that aren't on the list.** Other browsers (Samsung Internet, Opera and so on), short video inside other apps, and any app not in the table are not covered. You can add rules yourself, see below.
 - **App updates.** YouTube, Instagram and the rest change their internals from time to time. When that happens a section stops being blocked, with no warning, until a rule is updated.
-- **The ten minutes after you unlock.** Custom rules and diagnostic mode stay open for ten minutes after the PIN is entered, unless you tap “Lock custom rules and diagnostics now” before handing the phone back.
+- **Diagnostic mode left on.** Custom rules and diagnostics lock again when you leave the app. While diagnostic mode is on they stay open for up to ten minutes instead, because capturing needs a trip to another app and back. Turn diagnostic mode off, or tap “Lock custom rules and diagnostics now”, before handing the phone back.
 - **Android itself.** Battery saving can stop the service on some phones (the setup guide asks Android not to), and booting in safe mode disables all installed apps.
 - **Another device or account.** It only covers the phone it is installed on.
 
@@ -109,11 +109,12 @@ app/src/main/java/io/github/sinshorts/
   OnboardingActivity.java  setup guide                                   (Sin Shorts)
   ParentLock.java          the PIN: storage, prompts, locked cards       (this fork)
   ParentLockActivity.java  PIN prompt before pausing or loosening        (this fork)
+  FamilyApp.java           fork defaults; locks the cards on leaving     (this fork)
   WebIds.java              the webid rule type                           (this fork)
 tools/make_family_icon.py  generates the icon                            (this fork)
 ```
 
-The technical dossier in [`docs/`](docs/) and the Spanish [README.es.md](README.es.md) are the original project's and describe Sin Shorts.
+The technical dossier in [`docs/`](docs/) is the original project's and describes Sin Shorts.
 
 ## Credit and licence
 

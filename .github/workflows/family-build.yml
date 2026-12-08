@@ -60,6 +60,9 @@ jobs:
           files=$(grep -rlE 'Sin Shorts|SIN SHORTS' app/src/main --include='*.java' --include='*.xml')
           sed -i "s/Sin Shorts/$APP_NAME/g; s/SIN SHORTS/${APP_NAME^^}/g" $files
           echo "Renamed in:"; echo "$files"
+          # Spotlight is confirmed working with the fork's rule
+          sed -i 's/"Snapchat Spotlight (experimental)"/"Snapchat Spotlight"/' app/src/main/java/io/github/sinshorts/Rules.java
+          ! grep -q 'Spotlight (experimental)' app/src/main/java/io/github/sinshorts/Rules.java
 
       - name: Version
         id: version
@@ -96,6 +99,7 @@ jobs:
           aapt dump xmltree "build/$APK" AndroidManifest.xml > manifest.txt
           grep -q 'io.github.sinshorts.MainActivity' manifest.txt
           grep -q 'io.github.sinshorts.BlockerService' manifest.txt
+          grep -q 'io.github.sinshorts.FamilyApp' manifest.txt
           aapt dump badging "build/$APK" | grep -F "application-label:'$APP_NAME'"
           if aapt dump permissions "build/$APK" | grep -q 'android.permission.INTERNET'; then
             echo "::error::APK requests INTERNET"; exit 1
