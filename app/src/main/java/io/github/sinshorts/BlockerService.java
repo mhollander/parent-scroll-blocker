@@ -69,6 +69,9 @@ public class BlockerService extends AccessibilityService
     private volatile List<Rules.Rule> rules;
     private volatile Set<String> watched = new HashSet<String>();
     private volatile boolean enabled, toast, diag, igFollowing, igExplore, allowShared;
+    private volatile boolean snapCurtain, snapStoriesTab;   // family fork: Snapchat Discover curtain
+    private static final String SNAP = SnapCurtain.PKG;
+    private String curtainOwner = IG;                       // the app the curtain is over
     private volatile long pausedUntil;      // pausa temporal (hora del reloj, ms)
 
     // --- Vídeos que te mandan: se permite ese, y solo ese
@@ -203,6 +206,9 @@ public class BlockerService extends AccessibilityService
         igFollowing = prefs.getBoolean(Rules.KEY_IG_FOLLOWING, true);
         igExplore = prefs.getBoolean(Rules.KEY_IG_EXPLORE, true);
         if (igFollowing || igExplore) pk.add(IG);
+        snapStoriesTab = prefs.getBoolean(Rules.KEY_SNAP_STORIES_TAB, false);
+        snapCurtain = prefs.getBoolean(Rules.KEY_SNAP_CURTAIN, false);
+        if (snapCurtain) pk.add(SNAP);
         rules = r;
         watched = pk;
         enabled = prefs.getBoolean(Rules.KEY_ENABLED, true);
@@ -213,7 +219,7 @@ public class BlockerService extends AccessibilityService
         if (left > 0) handler.postDelayed(pauseOver, left + 200);
         toast = prefs.getBoolean(Rules.KEY_TOAST, true);
         diag = prefs.getBoolean(Rules.KEY_DIAG, false);
-        if (curtain != null && (!active() || (!igFollowing && !igExplore))) curtain.hide();
+        if (curtain != null && (!active() || (!igFollowing && !igExplore && !snapCurtain))) curtain.hide();
     }
 
     /** Bloqueo en marcha: no está en pausa. */
@@ -254,7 +260,7 @@ public class BlockerService extends AccessibilityService
         // empieza con un toque fuera de la cortina, que ya la retira
         if (curtain != null && curtain.mode() != Curtain.NONE
                 && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                && !pkg.equals(IG) && !isTransient(pkg)) {
+                && !pkg.equals(curtainOwner) && !isTransient(pkg)) {
             curtain.hide();
         }
 
@@ -327,7 +333,8 @@ public class BlockerService extends AccessibilityService
             handler.postDelayed(scanTask, pkg.equals(IG) ? 60 : SCAN_DELAY_STATE);
         } else if (!scanPending) {
             scanPending = true;
-            handler.postDelayed(scanTask, SCAN_DELAY_CONTENT);
+            // The Snapchat curtain follows the grid as the page scrolls
+            handler.postDelayed(scanTask, curtain.mode() == Curtain.SNAP_DISCOVER ? 100 : SCAN_DELAY_CONTENT);
         }
     }
 
@@ -349,7 +356,7 @@ public class BlockerService extends AccessibilityService
             }
             if (!watched.contains(pkg)) {
                 // Una notificación o el teclado por encima de Instagram: no es salir de la app
-                if (IG.equals(foregroundPkg) && isTransient(pkg)) return;
+                if ((IG.equals(foregroundPkg) || (snapCurtain && SNAP.equals(foregroundPkg))) && isTransient(pkg)) return;
                 // Puede ser un instante de una animación: confirmar antes de quitarla
                 if (!pkg.equals(getPackageName())) softHide();
                 return;
@@ -377,6 +384,7 @@ public class BlockerService extends AccessibilityService
             if (pkg.equals(passPkg)) passPkg = null;
 
             if (pkg.equals(IG)) updateCurtain(root);
+            else if (pkg.equals(SNAP) && snapCurtain && !snapStoriesTab) updateSnapCurtain(root);
             else curtain.hide();
         } catch (Exception ignored) {
             // La pantalla cambió mientras la leíamos; el siguiente evento lo reintentará.
@@ -409,6 +417,9 @@ public class BlockerService extends AccessibilityService
                 }
                 return false;
             }
+
+            case Rules.ID_ANY:
+                return Nodes.anyVisible(root, pkg, rule.value);
 
             case Rules.WEB_ID:
                 return WebIds.matches(root, currentUrl(root, pkg), rule.value);
@@ -460,7 +471,7 @@ public class BlockerService extends AccessibilityService
     private boolean sharedPass(AccessibilityNodeInfo root, String pkg, Rules.Rule rule) {
         if (!allowShared) return false;
         // Las pestañas (Reels, Spotlight) nunca: solo un vídeo abierto directamente
-        if (rule.type == Rules.ID_SEL || rule.type == Rules.TEXT_SEL || rule.type == Rules.TEXT) return false;
+        if (rule.type == Rules.ID_SEL || rule.type == Rules.TEXT_SEL || rule.type == Rules.TEXT || rule.type == Rules.ID_ANY) return false;
         if (rule.type == Rules.WEB_ID) return false; // family fork: reached from a search, not sent by someone
         String url = rule.type == Rules.URL ? currentUrl(root, pkg) : null;
 
@@ -694,24 +705,41 @@ public class BlockerService extends AccessibilityService
     }
 
     private boolean showCurtain(int mode, Rect r) {
+        return showCurtain(IG, igEnteredAt, mode, r);
+    }
+
+    /** Family fork: Snapchat's Discover grid (see SnapCurtain). */
+    private void updateSnapCurtain(AccessibilityNodeInfo root) {
+        Rect r = SnapCurtain.area(root, dp(56));
+        if (r == null) {
+            curtain.hide();
+            softHideSince = 0;
+            return;
+        }
+        showCurtain(SNAP, fgEnteredAt, Curtain.SNAP_DISCOVER, r);
+    }
+
+    /** @param owner the app being covered; @param enteredAt when it came to the front */
+    private boolean showCurtain(String owner, long enteredAt, int mode, Rect r) {
         if (r.height() < dp(120)) {
             curtain.hide();
             return false;
         }
         // Saliendo de Instagram: sigue enviando avisos un rato desde el fondo; no tapar el escritorio
-        if ((!foregroundPkg.isEmpty() && !IG.equals(foregroundPkg))
+        if ((!foregroundPkg.isEmpty() && !owner.equals(foregroundPkg))
                 || (curtain.mode() == Curtain.NONE && launcherVisible())) {
             curtain.hide();
             return false;
         }
         // Acabas de volver a Instagram: no tapar encima de su animación de zoom
-        long sinceEnter = SystemClock.uptimeMillis() - igEnteredAt;
+        long sinceEnter = SystemClock.uptimeMillis() - enteredAt;
         if (curtain.mode() == Curtain.NONE && sinceEnter < ENTER_ANIMATION) {
             handler.removeCallbacks(settleTask);
             handler.postDelayed(settleTask, ENTER_ANIMATION - sinceEnter + 20);
             return false;
         }
         softHideSince = 0;
+        curtainOwner = owner;
         curtain.show(mode, r);
         return true;
     }
@@ -853,6 +881,15 @@ public class BlockerService extends AccessibilityService
     /** Tocaste fuera de la cortina: quitarla en ese mismo instante y comprobar poco después. */
     @Override
     public void onOutsideTouch() {
+        if (curtain.mode() == Curtain.SNAP_DISCOVER) {
+            // Snapchat: a tap on a friend's story or another tab. Just look again shortly
+            handler.removeCallbacks(scanTask);
+            scanPending = true;
+            handler.postDelayed(scanTask, 80);
+            handler.removeCallbacks(settleTask);
+            handler.postDelayed(settleTask, 350);
+            return;
+        }
         // No quitar la cortina por un toque: solo si Instagram cambia de pantalla de verdad
         settleRuns = 0;
         outsideWatchUntil = SystemClock.uptimeMillis() + OUTSIDE_WATCH;

@@ -6,3 +6,6 @@ local.properties
 .idea/
 *.iml
 .android-jar/
+
+# Local working notes
+snapchat-discover-spec.md

@@ -22,7 +22,7 @@ import android.widget.TextView;
  */
 final class Curtain {
 
-    static final int NONE = 0, HOME_FEED = 1, EXPLORE = 2;
+    static final int NONE = 0, HOME_FEED = 1, EXPLORE = 2, SNAP_DISCOVER = 3;
 
     interface Actions {
         void openFollowingFeed();
@@ -415,12 +415,17 @@ final class Curtain {
 
         box.addView(label("SIN SHORTS", 12, accent, true));
         boolean home = m == HOME_FEED;
-        TextView title = label(home ? L.t("Only people you follow", "Solo tus seguidos") : L.t("Explore is covered", "Explorar está tapado"), 22, fg, true);
+        boolean snap = m == SNAP_DISCOVER;
+        TextView title = label(home ? L.t("Only people you follow", "Solo tus seguidos")
+                : snap ? L.t("Discover is covered", "Discover está tapado")
+                : L.t("Explore is covered", "Explorar está tapado"), 22, fg, true);
         title.setPadding(0, dp(8), 0, dp(8));
         box.addView(title);
         box.addView(label(home
                 ? L.t("Home mixes in endless suggested posts. “Following” shows only the people you follow, in order, and it ends.",
                         "El inicio mezcla publicaciones sugeridas sin fin. En «Siguiendo» ves solo a quien sigues, en orden, y se termina.")
+                : snap ? L.t("These are stories from accounts you don’t follow. Your friends’ stories are above.",
+                        "Son historias de cuentas que no sigues. Las historias de tus amigos están arriba.")
                 : L.t("This is only content from accounts you don’t follow. You can still search for people with the bar above.",
                         "Aquí solo hay contenido de cuentas que no sigues. Puedes seguir buscando personas con la barra de arriba."),
                 15, muted, false));
@@ -447,7 +452,7 @@ final class Curtain {
                 else actions.openSearch();
             }
         });
-        box.addView(b, lp);
+        if (!snap) box.addView(b, lp);
 
         if (home) {
             TextView hint = label(L.t("Or tap the Instagram logo at the top › Following. Stories and messages are still up there.",

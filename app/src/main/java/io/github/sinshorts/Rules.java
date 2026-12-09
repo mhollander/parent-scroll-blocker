@@ -19,6 +19,7 @@ import java.util.Set;
  *   textsel:TEXTO   igual que text, pero la vista (o su contenedor) está seleccionada
  *   url:TEXTO       la barra de direcciones del navegador contiene TEXTO
  *   webid:ID@SITIO  family fork: an element with this HTML id is visible in a web page of SITE (see WebIds)
+ *   idany:NOMBRE    family fork: a view with that ID is visible, whatever its size (see Nodes)
  *   app             bloquea la app entera (te manda a la pantalla de inicio)
  *
  * Las líneas que empiezan por # son comentarios.
@@ -39,9 +40,12 @@ public final class Rules {
     public static final String KEY_IG_EXPLORE = "cat_ig_explore";
     /** Allow a single short video that someone sent you (from a chat or another app). */
     public static final String KEY_SHARED = "allow_shared";
+    // Family fork: Snapchat Stories tab
+    public static final String KEY_SNAP_STORIES_TAB = "cat_snap_stories_tab";
+    public static final String KEY_SNAP_CURTAIN = "cat_snap_discover_curtain";
     public static final String INSTAGRAM = "com.instagram.android";
 
-    public static final int ID = 0, ID_SEL = 1, TEXT = 2, TEXT_SEL = 3, URL = 4, APP = 5, WEB_ID = 6;
+    public static final int ID = 0, ID_SEL = 1, TEXT = 2, TEXT_SEL = 3, URL = 4, APP = 5, WEB_ID = 6, ID_ANY = 7;
 
     /** A category the user can switch on or off. Texts in English and Spanish. */
     public static final class Category {
@@ -125,6 +129,27 @@ public final class Rules {
                     "Pestaña Spotlight. Chats, cámara e historias siguen funcionando."),
                     true,
                     "com.snapchat.android | id:spotlight_container"),
+            // Family fork: Snapchat's Stories tab (three options)
+            new Category("cat_snap_discover_stories", tx(
+                    "Snapchat: Discover stories",
+                    "Closes stories from creators and publishers. Friends’ stories keep working. Publishers already subscribed to may get through.",
+                    "Snapchat: historias de Discover",
+                    "Cierra las historias de creadores y medios. Las de amigos siguen funcionando. Los medios a los que ya se está suscrito pueden colarse."),
+                    true,
+                    "com.snapchat.android | idany:context_chrome_header/chrome_subscribe_button"),
+            new Category(KEY_SNAP_STORIES_TAB, tx(
+                    "Snapchat: whole Stories tab",
+                    "Leaves the Stories tab entirely. Friends’ stories can still be watched from Chat.",
+                    "Snapchat: toda la pestaña Historias",
+                    "Sale de la pestaña Historias por completo. Las historias de amigos se pueden ver desde Chat."),
+                    false,
+                    "com.snapchat.android | idany:df_large_story"),
+            new Category(KEY_SNAP_CURTAIN, tx(
+                    "Snapchat: cover Discover",
+                    "Covers the Discover grid on the Stories tab. Friends’ stories stay visible above it.",
+                    "Snapchat: tapar Discover",
+                    "Tapa la cuadrícula de Discover en la pestaña Historias. Las historias de amigos siguen visibles encima."),
+                    false),
             new Category("cat_browser", tx(
                     "Shorts and Reels in the browser",
                     "youtube.com/shorts, Instagram Reels and TikTok in Chrome, Firefox, Brave, Edge and DuckDuckGo.",
@@ -152,11 +177,11 @@ public final class Rules {
     /** Comment block shown in an empty custom-rules box. Lines starting with # are ignored. */
     public static String customHelp() {
         return L.t("# One rule per line:  package | type:value\n"
-                        + "# Types: id, idsel, text, textsel, url, webid, app\n"
+                        + "# Types: id, idsel, idany, text, textsel, url, webid, app\n"
                         + "# Example:\n"
                         + "# com.google.android.youtube | id:reel_recycler\n",
                 "# Una regla por línea:  paquete | tipo:valor\n"
-                        + "# Tipos: id, idsel, text, textsel, url, webid, app\n"
+                        + "# Tipos: id, idsel, idany, text, textsel, url, webid, app\n"
                         + "# Ejemplo:\n"
                         + "# com.google.android.youtube | id:reel_recycler\n");
     }
@@ -229,6 +254,7 @@ public final class Rules {
         else if (kind.equals("textsel")) type = TEXT_SEL;
         else if (kind.equals("url")) type = URL;
         else if (kind.equals("webid")) type = WEB_ID;
+        else if (kind.equals("idany")) type = ID_ANY;
         else return null;
 
         if (type == TEXT || type == TEXT_SEL || type == URL) {
