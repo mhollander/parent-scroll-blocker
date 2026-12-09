@@ -129,14 +129,7 @@ public final class Rules {
                     "Pestaña Spotlight. Chats, cámara e historias siguen funcionando."),
                     true,
                     "com.snapchat.android | id:spotlight_container"),
-            // Family fork: Snapchat's Stories tab (three options)
-            new Category("cat_snap_discover_stories", tx(
-                    "Snapchat: Discover stories",
-                    "Closes stories from creators and publishers. Friends’ stories keep working. Publishers already subscribed to may get through.",
-                    "Snapchat: historias de Discover",
-                    "Cierra las historias de creadores y medios. Las de amigos siguen funcionando. Los medios a los que ya se está suscrito pueden colarse."),
-                    true,
-                    "com.snapchat.android | idany:context_chrome_header/chrome_subscribe_button"),
+            // Family fork: Snapchat's Stories tab (two options)
             new Category(KEY_SNAP_STORIES_TAB, tx(
                     "Snapchat: whole Stories tab",
                     "Leaves the Stories tab entirely. Friends’ stories can still be watched from Chat.",

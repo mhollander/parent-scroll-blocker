@@ -14,7 +14,6 @@ TokBlok is a fork of **[Sin Shorts](https://github.com/eliseord/sin-shorts)** by
 | Instagram: Explore | Covers the Explore grid | Searching for people |
 | Facebook *(experimental)* | The Reels tab | Everything else |
 | Snapchat | Spotlight | Chats, camera, stories, map |
-| Snapchat: Discover stories | Stories from creators and publishers, closed as they open | Friends’ stories |
 | Snapchat: whole Stories tab *(off by default)* | The Stories tab | Chat, camera, map; friends’ stories opened from Chat |
 | Snapchat: cover Discover *(off by default)* | Covers the Discover grid on the Stories tab | The friends’ stories row above it |
 | Browsers (Chrome, Firefox, Brave, Edge, DuckDuckGo) | youtube.com/shorts, Shorts opened from Google search, Instagram Reels and TikTok on the web | The rest of the web |
@@ -41,7 +40,7 @@ TokBlok raises the effort needed to reach these feeds. It is not tamper-proof, a
 - **Clearing the app's data.** This usually switches the service off, puts the settings back to their defaults and brings back the default PIN.
 - **The default PIN is public.** It is written above and in the source code. It only helps against someone who hasn't looked.
 - **Sending themselves a link.** “Allow videos people send you” is off by default and needs the PIN to switch on. If you switch it on, one Short, Reel or TikTok opened from a chat or another app can be watched; swiping to the next one is blocked.
-- **Snapchat publishers already subscribed to.** Discover stories are recognised by their Subscribe button. A publisher your child already subscribes to may not show one, and then its stories are not closed. Switching on “Snapchat: whole Stories tab” closes that gap.
+- **Snapchat Discover stories.** Individual Discover stories can't be told apart from friends' stories reliably, so they aren't closed one by one. The two Snapchat Stories options (cover Discover, or block the whole tab) are off by default; switch one on.
 - **Apps and browsers that aren't on the list.** Other browsers (Samsung Internet, Opera and so on), short video inside other apps, and any app not in the table are not covered. You can add rules yourself, see below.
 - **App updates.** YouTube, Instagram and the rest change their internals from time to time. When that happens a section stops being blocked, with no warning, until a rule is updated.
 - **Diagnostic mode left on.** Custom rules and diagnostics lock again when you leave the app. While diagnostic mode is on they stay open for up to ten minutes instead, because capturing needs a trip to another app and back. Turn diagnostic mode off, or tap “Lock custom rules and diagnostics now”, before handing the phone back.
